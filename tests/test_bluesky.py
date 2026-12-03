@@ -19,8 +19,8 @@ def make(tmp_path, **over):
     return Config(raw, PACKAGE_ROOT / "x.yaml"), Database(tmp_path / "db.sqlite")
 
 
-def alert(build_id, token, score=115, game="cs2", days_ago=0, keywords=("hlx_class",)):
-    b = BuildInfo(game=game, source="github", ref=f"{build_id:040d}", date=NOW - timedelta(days=days_ago))
+def alert(build_id, token, score=115, game="cs2", days_ago=0, keywords=("hlx_class",), hours_ago=0):
+    b = BuildInfo(game=game, source="github", ref=f"{build_id:040d}", date=NOW - timedelta(days=days_ago, hours=hours_ago))
     return Finding(game=game, source="github", file_path="game/bin/win64/tools/hammer_strings.txt", change_type="added",
                    text=token, token=token, score=score, keywords=list(keywords), build_id=build_id, build=b)
 
@@ -82,7 +82,7 @@ def test_publish_records_and_never_posts_twice(tmp_path, monkeypatch):
 def test_daily_limit_but_announcements_pass(tmp_path, monkeypatch):
     no_serate(monkeypatch)
     cfg, db = make(tmp_path, max_per_day=2)
-    alerts = [alert(i, f"CHLXThing{i}") for i in range(1, 6)]
+    alerts = [alert(i, f"CHLXThing{i}", hours_ago=3 * i) for i in range(1, 6)]     # cinque aggiornamenti diversi
     alerts.append(alert(9, "Half-Life 3", 220, keywords=(KEYWORD, "hl3")))
     posts = bluesky.plan(cfg, db, alerts, NOW)
     assert len(posts) == 3 and posts[0]["annuncio"] and posts[0]["testo"].startswith("Possible Valve announcement")
@@ -237,4 +237,32 @@ def test_one_announcement_every_three_hours_across_bot_and_run(tmp_path, monkeyp
     news = alert(5, "Half-Life X", 220, keywords=(KEYWORD, "hl3"))
     out = bluesky.publish(cfg, db, [news], client=client, now=later, bot_alerts=BOT[:1])
     assert out["pubblicati"] == 0 and len(client.posts) == 2
+    db.close()
+
+
+def test_only_half_life_items_not_every_score_100(tmp_path, monkeypatch):
+    """Il caso del 3/12/2026: librerie Intel e traduzioni di Dark Carnival da 100 punti finite su Bluesky."""
+    no_serate(monkeypatch)
+    cfg, db = make(tmp_path)
+    noise = [alert(2009, "structure:dota2:game/bin/win64/sycl8_strings.txt", 100, "dota2", keywords=("structure_new",)),
+             alert(2009, "structure:dota2:game/bin/win64/ur_loader_strings.txt", 100, "dota2", keywords=("structure_new",)),
+             alert(2010, "locfile:dota2:game/dota_addons/dark_carnival/resource/addon_english.txt", 100, "dota2",
+                   keywords=("loc_file_new",))]
+    assert bluesky.plan(cfg, db, noise, NOW) == []
+    db.close()
+
+
+def test_one_post_for_two_builds_of_the_same_update(tmp_path, monkeypatch):
+    no_serate(monkeypatch)
+    cfg, db = make(tmp_path)
+    # la struttura dei file (build 2009) e il commit (build 2010) sono lo stesso aggiornamento di Dota
+    same = [alert(2009, "structure:dota2:game/bin/win64/hlx_tools_strings.txt", 100, "dota2", keywords=("hlx", "structure_new")),
+            alert(2010, "CHLXCoverPreviewHelper", 115, "dota2", hours_ago=0.05)]
+    posts = bluesky.plan(cfg, db, same, NOW)
+    assert [p["chiave"] for p in posts] == ["build:2009+2010"]
+    text = posts[0]["testo"]
+    assert "hlx_tools_strings.txt" in text and "structure:" not in text     # il nome del file, non la chiave interna
+    # un aggiornamento di Dota ore dopo, o uno di CS2 nello stesso momento, è un altro post
+    later = same + [alert(2020, "CHLXOther", 115, "dota2", hours_ago=-5), alert(2011, "CHLXThird", 115, "cs2")]
+    assert sorted(p["chiave"] for p in bluesky.plan(cfg, db, later, NOW + timedelta(hours=5))) == ["build:2009+2010", "build:2011", "build:2020"]
     db.close()

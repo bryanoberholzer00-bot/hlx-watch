@@ -116,7 +116,11 @@ def cmd_bluesky_test(args: argparse.Namespace) -> int:
     alerts = []
     for r in rows:
         f = _row_finding(r)
-        f.build_id = r["build_id"]            # un post per build, come nel giro vero
+        f.build_id = r["build_id"]            # un post per aggiornamento, come nel giro vero
+        if r["build_date"]:                    # la data della build: dice quali build sono lo stesso aggiornamento
+            from hlxwatch.models import BuildInfo
+            from hlxwatch.storage.db import parse_iso
+            f.build = BuildInfo(game=r["game"], source=r["source"], ref=str(r["build_id"]), date=parse_iso(r["build_date"]))
         alerts.append(f)
     try:                                       # il link alla scheda della traccia, come nel giro vero
         from hlxwatch.reports.schede import annotate_cards

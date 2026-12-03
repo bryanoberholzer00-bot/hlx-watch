@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Iterable
 from urllib.parse import quote
@@ -80,7 +81,16 @@ def why(f: Finding) -> str:
         return "HLX is the reported codename of Valve's next Half-Life project"
     if "hl_universe" in kws or "hl_nomi_attaccati" in kws:
         return "it names Half-Life characters, creatures or places"
-    return "a high-relevance change in Valve's public files"
+    return GENERIC
+
+
+GENERIC = "a high-relevance change in Valve's public files"
+
+
+def about_half_life(f: Finding) -> bool:
+    """Su Bluesky va solo ciò che riguarda davvero Half-Life: HLX, HL3, nomi dell'universo, possibili annunci.
+    Un file o una traduzione nuovi prendono 100 punti anche quando sono di Dota (Dark Carnival, librerie Intel)."""
+    return why(f) != GENERIC
 
 
 def _site(cfg: Config) -> str:
@@ -94,8 +104,15 @@ def link(cfg: Config, f: Finding) -> str:
     return f"{_site(cfg)}search.html?q={quote((f.token or f.text or '')[:60])}"
 
 
+_INTERNAL = re.compile(r"^[a-z_]+:[a-z0-9_]+:(.+)$")
+
+
 def _label(f: Finding, n: int = 70) -> str:
-    return " ".join((f.token or f.text or "").split())[:n]
+    name = " ".join((f.token or f.text or "").split())
+    m = _INTERNAL.match(name)
+    if m:
+        name = m.group(1).rstrip("/").rsplit("/", 1)[-1]
+    return name[:n]
 
 
 def is_tga(s: dict[str, Any] | None) -> bool:
@@ -235,12 +252,8 @@ def plan(cfg: Config, db: Any, alerts: Iterable[Finding], now: datetime | None =
             text, link_ = bot_alert_text(a, sr)
             out.append({"chiave": key, "testo": text, "link": link_, "annuncio": True, "serata": False})
             ann_left -= 1
-    groups: dict[str, list[Finding]] = {}
-    for f in alerts or []:
-        if int(f.score or 0) < s["min_score"] or not _recent(f, s["max_age_days"], now):
-            continue
-        key = f"build:{f.build_id}" if f.build_id is not None else f"voce:{f.game}:{(f.token or f.text or '')[:80]}"
-        groups.setdefault(key, []).append(f)
+    groups = _groups([f for f in alerts or [] if int(f.score or 0) >= s["min_score"]
+                      and _recent(f, s["max_age_days"], now) and about_half_life(f)])
     for key, items in sorted(groups.items(), key=lambda kv: -max(f.score for f in kv[1])):
         if key in done:
             continue
@@ -254,6 +267,47 @@ def plan(cfg: Config, db: Any, alerts: Iterable[Finding], now: datetime | None =
             ann_left -= 1
         else:
             normal_left -= 1
+    return out
+
+
+SAME_UPDATE = timedelta(hours=2)
+
+
+def _groups(items: list[Finding]) -> dict[str, list[Finding]]:
+    """Voci da pubblicare, un gruppo per aggiornamento: build dello stesso gioco a meno di 2 ore l'una dall'altra
+    vanno insieme (gli annunci restano a parte). Chiave "build:ID" o "build:ID+ID", stabile tra un giro e l'altro."""
+    from hlxwatch.announcement import KEYWORD
+    by_build: dict[tuple, list[Finding]] = {}
+    for f in items:
+        ann = KEYWORD in (f.keywords or [])
+        bid = f.build_id if f.build_id is not None else f"voce:{(f.token or f.text or '')[:80]}"
+        by_build.setdefault((f.game, ann, bid), []).append(f)
+
+    def when(fs: list[Finding]) -> datetime | None:
+        d = fs[0].build.date if fs[0].build is not None and fs[0].build.date else None
+        if d is None:
+            return None                        # data sconosciuta: la build resta da sola
+        return d.astimezone(timezone.utc) if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+    oldest = datetime.min.replace(tzinfo=timezone.utc)
+    clusters: list[tuple[tuple, datetime | None, list, list[Finding]]] = []
+    for (game, ann, bid), fs in sorted(by_build.items(), key=lambda kv: (kv[0][0], kv[0][1], when(kv[1]) or oldest)):
+        t = when(fs)
+        last = clusters[-1] if clusters else None
+        if (last and last[0] == (game, ann) and isinstance(bid, int) and all(isinstance(b, int) for b in last[2])
+                and t is not None and last[1] is not None and t - last[1] <= SAME_UPDATE):
+            last[2].append(bid)
+            last[3].extend(fs)
+            clusters[-1] = (last[0], t, last[2], last[3])
+        else:
+            clusters.append(((game, ann), t, [bid], list(fs)))
+    out: dict[str, list[Finding]] = {}
+    for (game, _ann), _t, bids, fs in clusters:
+        if all(isinstance(b, int) for b in bids):
+            key = "build:" + "+".join(str(b) for b in sorted(bids))
+        else:
+            key = f"voce:{game}:{str(bids[0])[5:]}"
+        out[key] = fs
     return out
 
 
