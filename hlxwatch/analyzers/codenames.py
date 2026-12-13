@@ -64,6 +64,14 @@ C_IN_NAME = {"csgo"}          # nomi in cui la C iniziale è del gioco (CSGOUser
 GENERIC = {"base", "other", "unassigned", "default", "bugreporter", "none", "core", "tools", "---", "version", "owner",
            "severity", "priority", "category", "product", "component", "main", "bin", "sdk", "build", "src",
            "corporation", "corp", "software", "unknown", "count", "maximumpossiblevalue"}
+# Rami di compilazione di routine: un prodotto già uscito più parole che dicono solo quale versione si compila
+# (steamvr_rel_hotfix_win64, dicembre 2026: la correzione urgente di un aggiornamento). Si imparano senza avviso.
+# Qualunque altra parola fa scattare l'avviso (steamvr_deckard_win64), e così i rami di un progetto non uscito
+# (hlx_rel_win64) o di un'architettura insolita: un ramo arm64 o android può anticipare dell'hardware.
+SHIPPED_BRANCHES = {"steamvr", "csgo", "cs2", "dota", "dota2", "source2_dota", "citadel", "steam", "sdr", "sdl3",
+                    "phonon", "cef"}
+ROUTINE_WORDS = {"rel", "hotfix", "main", "public", "client", "win32", "win64", "linux", "linux32", "linux64",
+                 "linuxsteamrt64", "osx", "osx32", "osx64"}
 # regex estesa per `git grep -i -E` della scansione completa: seleziona le righe dei posti
 PREFILTER = (r'mod *[!=]=|"(product|component|mod)"|source2[\\/]main[\\/](content|game)[\\/]|buildworker[\\/]'
              r'|"controller_type"|UserCmdPB|^[[:space:]]*Valve [A-Z]|k_e(steam)?(controller|input)type_')
@@ -77,6 +85,12 @@ LEGACY_PLACES = ("mod", "bugreporter", "bugreporter_block", "content_dir", "kv_m
 
 def normalize(name: str) -> str:
     return " ".join(name.strip().lower().split())
+
+
+def routine_branch(name: str) -> bool:
+    """True per un ramo di compilazione di un prodotto già uscito, senza parole nuove nel nome."""
+    rest = [w for w in re.split(r"[_.-]+", normalize(name)) if w not in ROUTINE_WORDS and not re.fullmatch(r"20\d\d", w)]
+    return "_".join(rest) in SHIPPED_BRANCHES
 
 
 def detect(text: str, file_path: str = "") -> list[tuple[str, str, str]]:
@@ -164,6 +178,9 @@ class CodenameTracker:
                 log.info("[%s] nome di progetto imparato: '%s' (%s)", game, name, desc)
                 continue
             self._remember(name, info)
+            if place == "buildworker" and routine_branch(name):
+                log.info("[%s] ramo di compilazione di routine: '%s' in %s, nessun avviso", game, name, file_path)
+                continue
             log.warning("[%s] NOME DI PROGETTO MAI VISTO: '%s' in %s (%s)", game, name, file_path, desc)
             return Finding(
                 game=game, source="github", file_path=file_path, change_type="codename",
@@ -172,6 +189,15 @@ class CodenameTracker:
                 context=f"nome di progetto '{name}' mai visto: {desc}",
             )
         return None
+
+
+def drop_routine_branches(db: Database) -> int:
+    """Toglie dall'archivio gli avvisi già registrati per rami di compilazione di routine. Ritorna quanti."""
+    ids = [(r["id"],) for r in db.conn.execute("SELECT id, token, text FROM findings WHERE change_type = 'codename'")
+           if any(p == "buildworker" and r["token"] == f"codename:{n}" and routine_branch(n)
+                  for p, n, _ in detect(r["text"] or ""))]
+    db.conn.executemany("DELETE FROM findings WHERE id = ?", ids)
+    return len(ids)
 
 
 def group_new_names(findings: list[Finding], min_group: int) -> list[Finding]:

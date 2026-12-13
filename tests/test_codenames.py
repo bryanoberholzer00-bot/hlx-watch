@@ -116,3 +116,36 @@ def test_many_new_names_in_one_file_become_one_alert():
     assert g.score == 80 and "codename_group" in g.keywords and "steamcontrollerneptune" in g.text
     assert "4 nomi mai visti" in g.text
     assert group_new_names(many[:3], 4) == many[:3]            # tre nomi: restano separati
+
+
+def test_routine_build_branches():
+    from hlxwatch.analyzers.codenames import routine_branch
+    for name in ("steamvr_rel_hotfix_win64", "steamvr_rel_hotfix_win32", "csgo_rel_win64", "dota_rel_linux64",
+                 "source2_dota_rel_2019_win64", "steam_rel_client_hotfix_win64", "citadel_rel_hotfix_win64"):
+        assert routine_branch(name), name
+    # un progetto non uscito, una parola nuova o un'architettura insolita restano un avviso
+    for name in ("hlx_rel_win64", "hlvr_rel_hotfix_win64", "hl3_main_win64", "steamvr_deckard_win64", "csgo_hlx_win64",
+                 "steamvr_rel_linuxarm64", "steam_rel_android", "zeta_rel_win64", "rel_win64"):
+        assert not routine_branch(name), name
+
+
+def test_routine_branch_is_learned_without_alert_and_old_alerts_go_away(tmp_path):
+    from hlxwatch.models import Finding
+    from hlxwatch.reevaluate import reevaluate
+    cfg, db = make(tmp_path)
+    CodenameTracker(cfg, db).finish_learning()
+    path = r"C:\buildworker\{}\build\src\vrclient\Retail\win64\2017\vrclient_x64.pdb"
+    f_path = "bin/vrclient_x64_strings.txt"
+    t = CodenameTracker(cfg, db)
+    assert t.check(path.format("steamvr_rel_hotfix_win64"), f_path, game="steamvr") is None
+    assert "steamvr_rel_hotfix_win64" in t.known                       # imparato, e in silenzio
+    hit = t.check(path.format("hlx_rel_win64"), f_path, game="steamvr")
+    assert hit is not None and hit.score == 120 and hit.token == "codename:hlx_rel_win64"
+    # gli avvisi registrati prima della regola spariscono con la rivalutazione, quelli veri restano
+    for name in ("steamvr_rel_hotfix_win32", "hlx_rel_win64"):
+        db.add_finding(Finding(game="steamvr", source="github", file_path=f_path, change_type="codename",
+                               text=path.format(name), score=120, keywords=["codename_new"], token=f"codename:{name}"), None)
+    reevaluate(cfg, db)
+    left = [r[0] for r in db.conn.execute("SELECT token FROM findings WHERE change_type = 'codename'")]
+    assert left == ["codename:hlx_rel_win64"]
+    db.close()

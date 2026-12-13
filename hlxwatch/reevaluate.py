@@ -82,8 +82,10 @@ def reevaluate(cfg: Config, db: Database) -> dict[str, int]:
     rules = (StructureWatch(cfg, db, None).rescore_existing() + LocalizationTracker(cfg, db).rescore_existing()
              + rescore_name_findings(cfg, db) + rescore_watched(cfg, db)
              + HardwareIdsSource(cfg, db, None).rescore_existing() + SteamPicsSource(cfg, db).rescore_builds())
+    from hlxwatch.analyzers.codenames import drop_routine_branches
+    routine = drop_routine_branches(db)
     db.conn.commit()
-    stats = {"esaminate": len(rows), "eliminate": len(drop), "aggiornate": rescored + rules, "private": len(private),
+    stats = {"esaminate": len(rows), "eliminate": len(drop) + routine, "aggiornate": rescored + rules, "private": len(private),
              "tolte_false": len(contradictions)}
     log.info("Rivalutazione: %d voci esaminate, %d eliminate, %d con punteggio aggiornato, %d app private rimosse, "
              "%d righe tolte per sbaglio", stats["esaminate"], stats["eliminate"], stats["aggiornate"], stats["private"],
