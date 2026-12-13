@@ -1,7 +1,10 @@
 import json
+from datetime import datetime
 
+import pytest
 import yaml
 
+from hlxwatch import serata
 from hlxwatch.config import PACKAGE_ROOT, Config
 from hlxwatch.models import BuildInfo, Finding
 from hlxwatch.reports.site import build_site
@@ -119,7 +122,12 @@ def test_alerts_only_when_a_problem_appears_and_when_it_goes_away(tmp_path):
     db.close()
 
 
-def test_generated_site_passes_the_check(tmp_path):
+@pytest.mark.parametrize("when", ["2026-12-04T12:00:00+00:00", "2026-12-11T10:00:00+00:00", "2026-12-20T12:00:00+00:00"])
+def test_generated_site_passes_the_check(tmp_path, monkeypatch, when):
+    # prima, subito dopo e molto dopo la serata di un evento: la sua sezione in previsioni.html va e viene, e i link
+    # verso quella sezione devono sparire con lei
+    real = serata.current
+    monkeypatch.setattr(serata, "current", lambda: real(datetime.fromisoformat(when)))
     cfg, db = make_db(tmp_path)
     b = db.upsert_build(BuildInfo(game="cs2", source="github", ref="abc123", date=utcnow()))
     db.add_finding(Finding(game="cs2", source="github", file_path="game/hlx.txt", change_type="added",
