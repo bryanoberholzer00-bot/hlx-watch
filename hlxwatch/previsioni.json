@@ -2,6 +2,8 @@
   "nota": "Le affermazioni dei video su HLX, scritte a mano dopo averle confrontate con i dati di HLX Watch. Gli esiti \"in attesa\" con una regola si aggiornano da soli; \"segnale\" è un'espressione regolare cercata tra le tracce HLX arrivate dopo il video. Quando Valve annuncia HLX, scrivere il giorno in annuncio_hlx (AAAA-MM-GG).",
   "annuncio_hlx": null,
   "video": [
+    {"id": "gf-2026-12-03", "autore": "Gabe Follower", "titolo": "Half-Life 3 Datamine Reveals Time Stop Mechanic (articolo di TheGamer)", "data": "2026-12-03",
+     "url": "https://www.thegamer.com/half-life-3-leak-time-stop-mechanic/"},
     {"id": "gr-2026-10-23", "autore": "GAMERANGE", "titolo": "Half-Life 3 MASSIVE Leak...", "data": "2026-10-23",
      "url": "https://www.youtube.com/watch?v=ciG1DePzVx0"},
     {"id": "tm-20", "autore": "Tyler McVicker", "titolo": "Please Be Chill, Valve Said HLX Out Loud - HLX Files #20", "data": "2026-10-22",
@@ -16,6 +18,10 @@
      "url": "https://www.youtube.com/watch?v=FmiOntFhgHQ"}
   ],
   "voci": [
+    {"id": "gft1", "video": "gf-2026-12-03", "tipo": "fatto", "esito": "in_parte",
+     "testo": "In HLX si potrà fermare il tempo.",
+     "nota": "Le righe ci sono davvero: il 3/12/2026 sono comparse nel motore comune, dentro Dota 2 (base.fgd), per esempio «Pause when the world time is stopped (Player is in locked timespace)». Non nominano HLX, e Dota 2 ha un eroe che ferma il tempo. CS2 e Deadlock non le hanno ancora.",
+     "cerca": "timespace"},
     {"id": "gr1", "video": "gr-2026-10-23", "tipo": "fatto", "esito": "confermata",
      "testo": "Mike Morasky di Valve ha detto «HLX» sul palco del GameSoundCon.",
      "nota": "Lo riportano molte testate. Due dettagli del video sono imprecisi: il panel era il 21 ottobre, e Morasky è compositore, non direttore dell'audio.",

@@ -231,9 +231,9 @@ archivio_righe:                          # archivio completo delle righe nuove (
 rete_ai:                                 # seconda rete (rete_ai.py): Claude guarda le righe nuove del motore senza
   enabled: true                          # parole sorvegliate (dall'archivio delle righe) dei giochi multigiocatore
   giochi: [cs2, dota2, deadlock]
-  giorni: 3                              # solo commit recenti: i vecchi non fanno partire avvisi
+  giorni: 14                             # commit recenti: se l'AI resta senza credito, si guardano quando torna
   min_righe: 3                           # sotto, il commit non vale una chiamata
-  chiamate_al_giorno: 6                  # tetto di spesa, oltre al budget mensile dell'AI
+  chiamate_al_giorno: 16                 # una ogni ~170 righe; tetto di spesa, oltre al budget mensile dell'AI
   effort: medium
 
 bluesky:                                 # pubblicazione automatica su Bluesky (hlxwatch/bluesky.py), in inglese
@@ -613,13 +613,14 @@ keywords:
       path_excludes: ["_strings\\.txt$", "(^|/)strings/", "/localization/", "/resource/", "_english\\.txt$", "items_game\\.txt$", "/scripts/npc/", "/dota_addons/", "/particles/econ/", "readme", "\\.md$"]
       excludes: ["panorama/images/events/"]   # immagini degli eventi di Dota (slark_jailbreak/level_transition_mask, 23/11/2026): un nome di file, non un passaggio tra livelli
     - id: single_player
+      # dal 14/12/2026 anche il tempo del mondo che si ferma (base.fgd di Dota 2, 3/12/2026): in tutta la storia solo quelle 4 righe
       # sistemi che servono solo a un gioco per giocatore singolo, comparsi in giochi multigiocatore (Dota 2, CS2,
       # Deadlock): livelli caricati senza schermate di caricamento, salvataggi dei livelli (.hl1/.hl2), salvataggi
       # automatici, livelli di difficoltà (skill), modalità storia, capitoli, gravity gun. Il 18/11/2026 Dota 2 ha
       # ricevuto tutto lo streaming dei livelli di Source 2 (point_level_stream, save/<livello>.hl1/.hl2, skill 0-3).
       # Prova su tutta la storia dei comandi e delle entità (nov. 2026): solo trigger_autosave nel 2019 (Alyx) e
       # l'aggiornamento del 18/11/2026; "difficulty" no (bot di CS2, modalità di Dota), l'autosave di Hammer no.
-      pattern: 'level[ _]?stream|streamed[ _](?:in|out)|showstreaming|stream(?:s|ing)?\s+(?:the\s+)?levels?\s+(?:in|out|back)|(?<![a-z])(?:auto|quick)saves?|save[ _]?game|\.hl[12](?![a-z0-9])|save/<|(?<![a-z_])load[ _]?game|(?<![a-z_])skill(?![a-z_])|story[ _]mode|(?<![a-z_])(?:chapters?|campaign)(?![a-z_])|physcannon|gravity\s*gun|(?:carried by|held by|attached to) the player|(?<![A-Za-z])(?=PulseDocVCD|FirstSpeak)[A-Za-z]|player[ _]camera[ _]control|spawngroup_(?:save|transfer|prebuild)|transfer_entities|persistent[ _]entit|persistent_(?:resources|manifest)|(?:leave|leaves|left) (?:their|its) level|level they(?:''re| are) in|(?<![a-z_])backtrack(?![a-z])|landmark'
+      pattern: 'level[ _]?stream|streamed[ _](?:in|out)|showstreaming|stream(?:s|ing)?\s+(?:the\s+)?levels?\s+(?:in|out|back)|(?<![a-z])(?:auto|quick)saves?|save[ _]?game|\.hl[12](?![a-z0-9])|save/<|(?<![a-z_])load[ _]?game|(?<![a-z_])skill(?![a-z_])|story[ _]mode|(?<![a-z_])(?:chapters?|campaign)(?![a-z_])|physcannon|gravity\s*gun|(?:carried by|held by|attached to) the player|(?<![A-Za-z])(?=PulseDocVCD|FirstSpeak)[A-Za-z]|player[ _]camera[ _]control|spawngroup_(?:save|transfer|prebuild)|transfer_entities|persistent[ _]entit|persistent_(?:resources|manifest)|timespace|time (?:has been|is) (?:stopped|frozen)|when_time_stops|(?<![A-Za-z])(?=OnTime(?:Un)?Locked)[A-Za-z]|(?:leave|leaves|left) (?:their|its) level|level they(?:''re| are) in|(?<![a-z_])backtrack(?![a-z])|landmark'
       weight: 60
       description: "sistemi da gioco per giocatore singolo (livelli in streaming, salvataggi, difficoltà, campagna)"
       excludes: ['hammer', 'keyvalues', 'asset']

@@ -84,7 +84,8 @@ def traces(db: Database) -> list[dict[str, Any]]:
             real = first.get((r["game"], r["file_path"], line_hash(r["text"] or "")))
             if real is not None and real < at:
                 at = real
-        out.append({"at": at, "hash": r["dedup_hash"], "score": min(int(r["score"]), 250), "game": r["game"],
+        out.append({"at": at, "gone": r["change_type"] in ("removed", "file_removed", "sostituita"),
+                    "hash": r["dedup_hash"], "score": min(int(r["score"]), 250), "game": r["game"],
                     "label": ((r["token"] or r["text"] or "").strip())[:60]})
     return sorted(out, key=lambda t: t["at"])
 
@@ -115,7 +116,8 @@ def compute(cfg: Config, db: Database, latest: dict[str, Any] | None = None) -> 
     items = [t for t in traces(db) if t["at"] <= now + timedelta(hours=1)]
     index, _ = index_at(items, now)
     key, label, color = level_of(index)
-    last = items[-1] if items else None
+    # l'ultima traccia è l'ultima comparsa: una riga HLX tolta o sostituita conta nel termometro, ma non è una traccia nuova
+    last = next((t for t in reversed(items) if not t["gone"]), None)
     recent_30 = {t["hash"] for t in items if (now - t["at"]).total_seconds() <= 30 * 86400}
 
     announced = db.conn.execute(

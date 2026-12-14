@@ -36,6 +36,11 @@ log = logging.getLogger(__name__)
 TRIVIAL_LINE = re.compile(r"[\s{}\[\]()/,;]*")      # parentesi e punteggiatura: non sono righe di contenuto
 
 
+# righe registrate per un file sorvegliato in un commit. Erano 50: il 3/12/2026 base.fgd ne aveva 287, e quelle sul tempo
+# che si ferma stavano oltre la duecentesima
+MAX_WATCHED = 400
+
+
 def watched_rules(cfg: Config) -> list[tuple[re.Pattern[str], str, int, list[re.Pattern[str]]]]:
     """I file sorvegliati del config: (percorso, titolo, punteggio, righe da ignorare)."""
     return [(re.compile(str(w["pattern"]), re.IGNORECASE), str(w.get("title", w["pattern"])),
@@ -516,7 +521,7 @@ class GitHubTrackingSource:
             if watched and (format_key(text) in (minus if op == "+" else plus)
                             or any(x.search(stripped) for x in watched[2])):
                 continue                          # riga solo spostata o riformattata
-            if watched and shown < 50 and not TRIVIAL_LINE.fullmatch(stripped) \
+            if watched and shown < MAX_WATCHED and not TRIVIAL_LINE.fullmatch(stripped) \
                     and matcher.analyze_line(text, file_path=path, change_type=change_type) is None:
                 out.append(Finding(game=name, source="github", file_path=path, change_type=change_type,
                                    text=stripped[:500], score=watched[1], keywords=["watched_file"],

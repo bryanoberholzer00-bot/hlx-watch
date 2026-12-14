@@ -270,11 +270,16 @@ def cmd_cron(args: argparse.Namespace) -> int:
         log.exception("Archivio delle righe: riempimento non riuscito")
     # seconda rete: Claude guarda le righe nuove del motore che le parole chiave non vedono
     try:
-        from hlxwatch.rete_ai import run as run_second_net
+        from hlxwatch.rete_ai import recover as recover_lines, run as run_second_net
+        recover_lines(db)
         net = run_second_net(cfg, db, pipeline.notifiers if not args.no_notify else [], send=not args.no_notify)
         if net["chiamate"]:
             log.info("Seconda rete: %d commit guardati, %d chiamate, %d voci, %.4f $", net["guardati"],
                      net["chiamate"], net["voci"], net["costo"])
+        if not args.no_notify and (net["chiamate"] or net.get("errore")):
+            # credito finito o chiave non valida: si avvisa subito, perché senza AI questa rete non vede niente
+            err = str(net.get("errore") or "")
+            pipeline.health.record("ai", not err, err, immediate=any(w in err.lower() for w in ("credit", "authentication", "api key")))
     except Exception:
         log.exception("Seconda rete: non riuscita")
     # contatore di Valve: il numero delle modifiche (Perforce) nei steam.inf di oggi, e l'avviso sulle ondate

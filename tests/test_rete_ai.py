@@ -121,13 +121,13 @@ def test_run_makes_findings_validates_answer_and_alerts_once(tmp_path, monkeypat
 def test_run_respects_daily_cap_and_skips_old_and_alyx(tmp_path, monkeypatch):
     monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
     cfg, db = make(tmp_path, chiamate_al_giorno=1)
-    for sha, game, hours in (("d", "dota2", 1), ("e", "cs2", 2), ("f", "alyx", 3), ("g", "deadlock", 24 * 10)):
+    for sha, game, hours in (("d", "dota2", 1), ("e", "cs2", 2), ("f", "alyx", 3), ("g", "deadlock", 24 * 20)):
         ar.store(db, build(db, game, sha, hours), {CONVARS: [("+", f"r_new_{sha}_{i} 1 (developmentonly)") for i in range(5)]})
     client = FakeClient([])
     res = rete_ai.run(cfg, db, [], client=client)
     assert res["chiamate"] == 1 and len(client.calls) == 1               # tetto di una chiamata al giorno
     pend = [r["game"] for r in rete_ai.pending(cfg, db)]
-    assert pend == ["dota2"] or pend == ["cs2"]                           # né Alyx né il commit di 10 giorni fa
+    assert pend == ["dota2"] or pend == ["cs2"]                           # né Alyx né il commit di 20 giorni fa
     db.close()
 
 
@@ -185,3 +185,101 @@ def test_error_mid_run_keeps_done_and_sends_alerts(tmp_path, monkeypatch):
     assert res["voci"] == 1 and len(n.groups) == 1                       # l'avviso del primo commit parte lo stesso
     assert first in rete_ai._done(db) and second not in rete_ai._done(db)  # il secondo si riprova al giro dopo
     db.close()
+
+
+# ------------------------------------------------------------------ a blocchi (il caso del 3/12/2026)
+FGD = "game/core/base.fgd"
+
+
+class BlockClient(FakeClient):
+    """Trova la riga insolita solo se il blocco che la contiene arriva davvero, come farebbe il modello."""
+
+    def create(self, **kw):
+        self.calls.append(kw)
+        prompt = kw["messages"][0]["content"]
+        voci = [{"blocco": 1, "riga": "gravity_flip(boolean) : \"Player walks on walls\"", "sistema": "gravità", "perche": "x",
+                 "fiducia": "alta"}] if "gravity_flip" in prompt else []
+        text = json.dumps({"blocchi": [{"numero": 1, "contiene": "x", "insolito": "no"}], "voci": voci, "riassunto": "r"})
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=text)], stop_reason="end_turn",
+                               usage=SimpleNamespace(input_tokens=5000, output_tokens=300), model="claude-opus-5-5")
+
+
+def big_update(db, sha="k", n=900, at=700):
+    bid = build(db, "dota2", sha, 2)
+    lines = [("+", f"r_new_{sha}_{i}(float) : \"Opzione {i}\"") for i in range(n)]
+    lines[at] = ("+", "gravity_flip(boolean) : \"Player walks on walls\"")
+    ar.store(db, bid, {FGD: lines})
+    return bid
+
+
+def test_blocks_keep_neighbours_together_and_lose_nothing():
+    items = [{"file": FGD, "riga": f"a{i}"} for i in range(70)]
+    items[20] = {"file": FGD, "riga": "@PointClass = func_nuova"}
+    items += [{"file": f"DumpSource2/schemas/client/C{i}.h", "riga": f"class C{i}"} for i in range(5)]
+    found = rete_ai.blocks(items)
+    assert [i for b in found for i in b["righe"]] == items and [b["numero"] for b in found] == list(range(1, len(found) + 1))
+    assert all(len(b["righe"]) <= rete_ai.BLOCK_LINES for b in found)
+    assert found[1]["righe"][0]["riga"].startswith("@PointClass")          # un'entità nuova comincia un blocco
+    assert len(found[-1]["righe"]) == 5                                    # i piccoli file di schema stanno insieme
+    groups = rete_ai.lots(found * 10)
+    assert [b for g in groups for b in g] == found * 10 and all(sum(len(b["righe"]) for b in g) <= rete_ai.LOT_LINES for g in groups)
+
+
+def test_a_line_deep_inside_a_big_update_reaches_the_model(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    cfg, db = make(tmp_path)
+    big_update(db)
+    client, n = BlockClient([]), FakeNotifier()
+    res = rete_ai.run(cfg, db, [n], client=client)
+    assert res["chiamate"] == len(client.calls) == 6 and res["voci"] == 1    # 900 righe, circa 170 per chiamata
+    assert len(n.groups) == 1
+    db.close()
+
+
+def test_a_big_update_waits_for_tomorrow_instead_of_being_cut(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    cfg, db = make(tmp_path, chiamate_al_giorno=6)
+    small = build(db, "cs2", "m", 5)
+    ar.store(db, small, {CONVARS: [("+", f"r_m_{i} 1 (developmentonly)") for i in range(5)]})
+    big = big_update(db)
+    res = rete_ai.run(cfg, db, [], client=BlockClient([]))
+    assert res["chiamate"] == 1 and small in rete_ai._done(db) and big not in rete_ai._done(db)
+    db.close()
+
+
+def test_no_credit_is_reported_and_does_not_use_up_the_day(tmp_path, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "x")
+    cfg, db = make(tmp_path)
+    big = big_update(db)
+
+    class Broke(BlockClient):
+        def create(self, **kw):
+            raise RuntimeError("Your credit balance is too low to access the Anthropic API")
+    res = rete_ai.run(cfg, db, [], client=Broke([]))
+    assert "credit balance" in res["errore"] and big not in rete_ai._done(db)
+    assert json.loads(db.get_state(rete_ai.STATE_DAY))["n"] == 0
+    assert rete_ai.run(cfg, db, [], client=BlockClient([]))["voci"] == 1     # tornato il credito, lo stesso giorno
+    db.close()
+
+
+def test_recovered_lines_enter_once_with_the_date_of_the_update(tmp_path):
+    cfg, db = make(tmp_path)
+    ref = json.loads(rete_ai.RECOVER.read_text(encoding="utf-8"))["commit"][0]["ref"]
+    db.upsert_build(BuildInfo(game="dota2", source="github", ref=ref, date=utcnow() - timedelta(days=11)))
+    assert rete_ai.recover(db) == 7 and rete_ai.recover(db) == 0
+    rows = db.conn.execute("SELECT text, notified, created_at FROM findings WHERE source = 'rete_ai'").fetchall()
+    assert any("timespace" in r["text"] for r in rows) and not any(r["notified"] for r in rows)
+    assert all(r["created_at"][:10] == (utcnow() - timedelta(days=11)).date().isoformat() for r in rows)
+    db.close()
+
+
+def test_stopped_time_is_seen_without_ai():
+    from hlxwatch.analyzers import KeywordMatcher
+    raw = yaml.safe_load((PACKAGE_ROOT / "config.actions.yaml").read_text(encoding="utf-8"))
+    m = KeywordMatcher(raw["keywords"])
+    assert m.prefilter is not None
+    for line in ('lock_delay(float) : "Lock Delay" : 0 : "Custom delay when locking this entity in a timespace volume."',
+                 'output OnTimeUnlocked(void) : "Time has restarted for this entity."'):
+        assert m.analyze_line(line, file_path=FGD).score >= 50
+    for line in ("@PointClass = faceless_void_time_lock", 'output OnStopped(void) : "Fired when func_mover comes to a complete stop."'):
+        assert m.analyze_line(line, file_path=FGD) is None

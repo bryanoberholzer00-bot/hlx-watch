@@ -142,3 +142,24 @@ def test_morning_report_keeps_the_items_if_the_message_fails(tmp_path):
     maybe_daily_report(cfg, db, p, "00:00")
     assert "stance(intchoices)" in n.sent[1][1] and db.get_state(livelli.STATE_LAST)
     db.close()
+
+
+def test_big_engine_update_is_told_even_if_nothing_is_explained(tmp_path):
+    cfg, db = make(tmp_path)
+    for i in range(25):
+        db.add_finding(v("dota2", "added", f"opzione_{i}", "game/core/base.fgd", 40, "watched_file"), None)
+    sent = db.add_finding(v("dota2", "added", "gia arrivata", "game/core/base.fgd", 60, "rete_ai"), None)
+    db.mark_notified([sent.id])
+    text = livelli.digest(cfg, db)[0]
+    assert "🔧 Aggiornamento grosso del motore: 25 righe nuove in base.fgd (Dota 2)." in text and "gia arrivata" not in text
+    db.close()
+
+
+def test_a_removed_hlx_line_is_not_the_latest_trace(tmp_path):
+    from hlxwatch.reports.termometro import compute
+    cfg, db = make(tmp_path)
+    for ref, days, f in (("a", 9, v("cs2", "added", "CHLXNuovo", "a_strings.txt", 115, "hlx_class", token="CHLXNuovo")),
+                         ("b", 2, v("dota2", "removed", "mod != hlx", "a.h", 100, "hlx", token="hlx"))):
+        db.add_finding(f, db.upsert_build(BuildInfo(game=f.game, source="github", ref=ref, date=utcnow() - timedelta(days=days))))
+    assert compute(cfg, db)["ultima_traccia"]["testo"] == "CHLXNuovo"
+    db.close()

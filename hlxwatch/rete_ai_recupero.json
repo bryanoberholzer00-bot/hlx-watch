@@ -1,0 +1,60 @@
+{
+  "nota": "Righe trovate il 14/12/2026 rileggendo a blocchi aggiornamenti che la seconda rete aveva già guardato col metodo di prima (500 righe in una volta). Entrano una volta sola, con la data del commit.",
+  "commit": [
+    {
+      "gioco": "dota2",
+      "ref": "398478dce06d93ff68c8c4624f4a9ab56aa5d121",
+      "voci": [
+        {
+          "riga": "pause_when_time_stops(boolean) : \"Pause When Time Stops\" : 0 : \"Pause when the world time is stopped (Player is in locked timespace)\"",
+          "file": "game/core/base.fgd",
+          "sistema": "Fermare il tempo del mondo",
+          "perche": "La riga dice che il tempo del mondo può fermarsi quando il giocatore, al singolare, si trova in uno spazio-tempo bloccato. Dota 2 ha però un eroe che ferma il tempo: la riga non nomina HLX.",
+          "fiducia": "alta"
+        },
+        {
+          "riga": "output OnTimeLocked(void) : \"Time has been stopped for this entity.\"",
+          "file": "game/core/base.fgd",
+          "sistema": "Fermare il tempo del mondo",
+          "perche": "Si emette un evento quando il tempo viene fermato per un'entità, segno di una meccanica di arresto del tempo nel mondo di gioco. Dota 2 ha però un eroe che ferma il tempo: la riga non nomina HLX.",
+          "fiducia": "alta"
+        },
+        {
+          "riga": "output OnTimeUnlocked(void) : \"Time has restarted for this entity.\"",
+          "file": "game/core/base.fgd",
+          "sistema": "Fermare il tempo del mondo",
+          "perche": "È l'evento opposto: indica il momento in cui il tempo riparte per l'entità, e completa lo stesso sistema di arresto del tempo. Dota 2 ha però un eroe che ferma il tempo: la riga non nomina HLX.",
+          "fiducia": "alta"
+        },
+        {
+          "riga": "lock_delay(float) : \"Lock Delay\" : 0 : \"Custom delay when locking this entity in a timespace volume.\"",
+          "file": "game/core/base.fgd",
+          "sistema": "Volumi di spazio-tempo bloccato",
+          "perche": "La riga parla di bloccare un'entità dentro un volume di spazio-tempo, collegato alla stessa meccanica di arresto del tempo. Dota 2 ha però un eroe che ferma il tempo: la riga non nomina HLX.",
+          "fiducia": "alta"
+        },
+        {
+          "riga": "arrival_direction_type(choices) : \"Arrival Direction Type\" : \"eForwardDirectionOfTarget\" : \"Move to set the arrival direction to.\" =",
+          "file": "game/core/ai_defaultnpc.fgd",
+          "sistema": "Movimento guidato degli NPC",
+          "perche": "Permette di decidere in che direzione un NPC deve essere girato quando arriva a destinazione, cosa tipica delle scene con personaggi; potrebbe però essere solo una parte comune del motore.",
+          "fiducia": "media"
+        },
+        {
+          "riga": "arrival_direction_tolerance_angle(float) : \"[Optional] Arrival Direction Tolerance Angle\" : \"-1\" : \"How closely must the NPC face the arrival direction?\"",
+          "file": "game/core/ai_defaultnpc.fgd",
+          "sistema": "Movimento guidato degli NPC",
+          "perche": "Indica quanto precisamente un NPC deve essere rivolto nella direzione voluta all'arrivo: è un controllo da personaggi recitati, che Dota normalmente non usa.",
+          "fiducia": "media"
+        },
+        {
+          "riga": "class CNmClipDocEvent_DestructiblePartDestroy : public CNmClipDocEvent",
+          "file": "DumpSource2/schemas/animdoclib/CNmClipDocEvent_DestructiblePartDestroy.h",
+          "sistema": "Parti distruttibili dei modelli",
+          "perche": "Un'animazione può far rompere una parte del modello legata a un hit group e scagliarne i pezzi con una forza, cosa che Dota non sembra usare, anche se potrebbe servire a effetti cosmetici o a Deadlock.",
+          "fiducia": "media"
+        }
+      ]
+    }
+  ]
+}

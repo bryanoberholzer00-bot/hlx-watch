@@ -172,6 +172,8 @@ def digest(cfg: Any, db: Any) -> tuple[str, int]:
         level, who = classify(f)
         if level == RINGS and (f.note == "mandata" or f.is_new):
             rings.append(f)
+        elif f.note == "mandata":
+            continue                                   # già arrivata (seconda rete): non si ripete
         elif level == ARCHIVE:
             archive[who] += 1
         else:                                      # anche le righe HLX tolte: nessuna le aveva mai raccontate
@@ -190,6 +192,13 @@ def digest(cfg: Any, db: Any) -> tuple[str, int]:
         lines += [_line(g, cfg) for g in ordered[:MAX_LINES]]
         if len(ordered) > MAX_LINES:
             lines.append(f"…e altri {len(ordered) - MAX_LINES} gruppi, nella ricerca del sito")
+    quiet = db.conn.execute(
+        "SELECT game, file_path, COUNT(*) FROM findings WHERE id > ? AND change_type = 'added' AND keywords = '[\"watched_file\"]' "
+        "AND score < ? GROUP BY game, file_path HAVING COUNT(*) >= 20 ORDER BY 3 DESC LIMIT 4",
+        (after, int(cfg.get("general.notify_min_score", 50)))).fetchall()
+    if quiet:                                      # aggiornamenti grossi del motore: si dice che ci sono, anche se nessuno li ha spiegati
+        lines += ["", "🔧 Aggiornamento grosso del motore: " + ", ".join(
+            f"{n} righe nuove in {path.rsplit('/', 1)[-1]} ({cfg.game_title(game)})" for game, path, n in quiet) + "."]
     if archive:
         lines += ["", "⚪ In archivio, si sa già di chi sono: " + ", ".join(f"{who} ({n})" for who, n in archive.most_common(8)) + "."]
     return "\n".join(lines), top
