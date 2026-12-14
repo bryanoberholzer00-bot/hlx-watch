@@ -78,6 +78,29 @@ lavora, da quando, e cosa è comparso di recente. Ogni nome porta alla sua sched
 </section>
 {% endif %}
 
+{% if sost or funz %}
+<section id="sostituiti">
+ <h2>Quando Valve toglie il nome HLX</h2>
+ <p>Da dicembre 2026 Valve sta cambiando il modo in cui il motore riconosce i giochi. Prima chiedeva «che gioco è?»
+ (<code>mod != hlx</code>), adesso chiede «questo gioco ha la funzione X?». Il nome HLX sparisce dalla riga, ma la funzione resta.</p>
+ {% if sost %}<div class="tabwrap"><table>
+  <tr><th>Che cosa fa</th><th>Prima</th><th>Adesso</th><th>Gioco</th><th>Giorno</th></tr>
+  {% for x in sost %}<tr><td>{{ x.che_cosa }}</td><td><code>{{ x.prima }}</code></td><td><code>{{ x.adesso }}</code></td>
+   <td>{{ giochi_titoli.get(x.gioco, x.gioco) }}</td><td>{% if x.url %}<a href="{{ x.url }}">{{ x.giorno[8:10] }}/{{ x.giorno[5:7] }}/{{ x.giorno[:4] }}</a>{% else %}{{ x.giorno }}{% endif %}</td></tr>{% endfor %}
+ </table></div>{% endif %}
+ {% if funz %}<h3>Di chi sono le funzioni</h3>
+ <p>Ogni gioco elenca le funzioni che usa nel suo file <code>gameinfo.gi</code>. Una funzione che nessun gioco uscito
+ dichiara può servire a un gioco non annunciato: in quel caso HLX Watch avvisa.</p>
+ <div class="tabwrap"><table>
+  <tr><th>Funzione</th><th>Che cosa fa</th><th>Di chi è</th></tr>
+  {% for o in funz %}<tr><td><code>{{ o.nome }}</code></td><td>{{ o.che_cosa or "non ancora spiegata" }}</td>
+   <td>{% if o.tipo in ("hlx", "nessuno") %}<b>{{ o.testo }}</b>{% else %}{{ o.testo }}{% endif %}</td></tr>{% endfor %}
+ </table></div>{% endif %}
+ <p class="muted"><small>Le sostituzioni si leggono a ogni aggiornamento dei giochi, le funzioni una volta al giorno. «Non si sa
+ ancora» vuol dire che CS2 o Deadlock non hanno ancora il nuovo elenco: senza, non si può dire che una funzione non è loro.</small></p>
+</section>
+{% endif %}
+
 {% if pers %}
 <section id="personaggi">
  <h2>I file dei personaggi nel tempo</h2>

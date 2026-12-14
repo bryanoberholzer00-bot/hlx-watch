@@ -455,6 +455,7 @@ class GitHubTrackingSource:
         if patch:
             lines = [(dl.op, dl.text) for hunk in parse_patch(patch) for dl in hunk if dl.op in "+-"]
             findings += self._extra_findings(name, path, lines, matcher, status=status)
+            findings += self._replaced_findings(name, path, [[(dl.op, dl.text) for dl in hunk] for hunk in parse_patch(patch)])
         if patch and repo_cfg.get("build_from_steam_inf") and path.endswith("steam.inf"):
             info = steam_inf_build(patch)
             if info:
@@ -558,6 +559,15 @@ class GitHubTrackingSource:
         log.info("Rinomine passate: %d trovate controllando %d file con righe HLX tolte", found, files)
         return found
 
+    def _replaced_findings(self, name: str, path: str, hunks: list[list[tuple[str, str]]]) -> list[Finding]:
+        """Nomi HLX che lasciano il posto a un altro nello stesso punto del file (hlxwatch/sostituzioni.py)."""
+        from hlxwatch import sostituzioni
+        try:
+            return sostituzioni.check(self.db, name, path, hunks, self.rename_score)
+        except Exception:
+            log.exception("[%s] controllo dei nomi HLX sostituiti non riuscito su %s", name, path)
+            return []
+
     def _rename_findings(self, name: str, path: str, lines: list[tuple[str, str]]) -> list[Finding]:
         """Righe HLX tolte che ricompaiono nello stesso file con un altro prefisso (hlx.hrtf_basic -> core.hrtf_basic)."""
         removed = [t for op, t in lines if op == "-"]
@@ -606,5 +616,10 @@ class GitHubTrackingSource:
         extra = self._extra_findings(name, path, [("+", ln) for ln in new_lines if ln not in old_set]
                                      + [("-", ln) for ln in old_lines if ln not in new_set], matcher,
                                      status=status or "modified")
+        # senza patch i blocchi cambiati si ricostruiscono, ma solo se serve e il file è piccolo
+        from hlxwatch.sostituzioni import SMALL_FILE, hunks_of
+        if len(old_lines) <= SMALL_FILE and (any("hlx" in ln.lower() for ln in old_lines if ln not in new_set)
+                                             or any("gameinfofeature" in ln for ln in new_lines if ln not in old_set)):
+            extra += self._replaced_findings(name, path, hunks_of(old_text, new_text))
         return extra + analyze_line_sets(old_lines, new_lines, game=name, source="github", file_path=path,
                                  matcher=matcher, context_lines=self.context_lines, max_findings=self.max_findings)

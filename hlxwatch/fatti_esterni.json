@@ -38,8 +38,8 @@
     {
       "id": "e3",
       "data": "2024-11-15",
-      "titolo": "Il libro «Raising the Bar» promesso per il 2025 e mai uscito",
-      "spiegazione": "Per i vent'anni di Half-Life 2 Valve ha annunciato una nuova edizione di «Raising the Bar», il libro sullo sviluppo del gioco, con capitoli nuovi sugli episodi, compresi idee ed esperimenti per l'Episodio 3 cancellato, in uscita nel 2025. Il 2025 è passato senza il libro e senza una nuova data. Valve non ha spiegato il ritardo: alcuni data miner pensano che lo trattenga perché svelerebbe idee riprese in HLX, ma è solo un'ipotesi. Se il libro esce, vale la pena guardare che cosa racconta dell'Episodio 3.",
+      "titolo": "Il libro «Raising the Bar» promesso per il 2025 e rimandato",
+      "spiegazione": "Per i vent'anni di Half-Life 2 Valve ha annunciato una nuova edizione di «Raising the Bar», il libro sullo sviluppo del gioco, con capitoli nuovi sugli episodi, compresi idee ed esperimenti per l'Episodio 3 cancellato, in uscita nel 2025. Il 2025 è passato senza il libro. Valve non ha spiegato il ritardo: alcuni data miner pensavano che lo trattenesse perché svelerebbe idee riprese in HLX, ma era solo un'ipotesi. Il 14 dicembre 2026 è arrivata la data: 15 giugno 2027.",
       "rilevanza": "bassa",
       "fonti": [
         {
@@ -49,6 +49,23 @@
         {
           "nome": "Combine OverWiki",
           "url": "https://combineoverwiki.net/wiki/Raising_the_Bar"
+        }
+      ]
+    },
+    {
+      "id": "e4",
+      "data": "2026-12-14",
+      "titolo": "«Raising the Bar» esce il 15 giugno 2027, con le idee per l'Episodio 3",
+      "spiegazione": "Valve ha annunciato su Steam la nuova edizione del libro sullo sviluppo di Half-Life 2, fatta con Dark Horse: 344 pagine, una prefazione nuova di Gabe Newell, disegni mai visti degli Episodi 1 e 2 e idee ed esperimenti per il terzo episodio, che non è mai uscito. Non è un annuncio di HLX. Vale la pena guardarlo per un motivo: le idee dell'Episodio 3 si potranno confrontare con i nomi che compaiono oggi nei file.",
+      "rilevanza": "media",
+      "fonti": [
+        {
+          "nome": "Valve su Steam",
+          "url": "https://store.steampowered.com/news/app/220/view/1851729137129864"
+        },
+        {
+          "nome": "Dark Horse",
+          "url": "https://www.darkhorsedirect.com/products/half-life-2-raising-the-bar-hc-revised-edition"
         }
       ]
     }

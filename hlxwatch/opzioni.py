@@ -50,8 +50,8 @@ def scope(expr: str) -> str:
     return base + (" (con una condizione)" if "||" in e else "")
 
 
-def parse(text: str, path: str) -> list[dict[str, Any]]:
-    """Le opzioni con un'espressione HLX in un file di schema: classe, campo, nome dell'editor, espressione."""
+def parse(text: str, path: str, expr_re: re.Pattern[str] = EXPR_RE) -> list[dict[str, Any]]:
+    """Le opzioni con un'espressione HLX (o con un'altra regola) in un file di schema: classe, campo, nome, espressione."""
     out: list[dict[str, Any]] = []
     cls = PurePosixPath(path).stem
     block: list[str] = []
@@ -66,7 +66,7 @@ def parse(text: str, path: str) -> list[dict[str, Any]]:
         f = FIELD_RE.match(line)
         if f and block:
             joined = "\n".join(block)
-            e = EXPR_RE.search(joined)
+            e = expr_re.search(joined)
             if e:
                 n = NAME_RE.search(joined)
                 out.append({"classe": cls, "campo": f.group(1), "nome": n.group(1) if n else "", "espressione": e.group(1),

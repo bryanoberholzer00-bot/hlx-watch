@@ -87,9 +87,15 @@ def why(f: Finding) -> str:
 GENERIC = "a high-relevance change in Valve's public files"
 
 
+# nomi HLX sostituiti e funzioni senza gioco: su Telegram sì, in pubblico no finché il proprietario non lo decide
+PRIVATE_KEYWORDS = {"hlx_replaced", "funzione_nuova", "funzione_senza_gioco"}
+
+
 def about_half_life(f: Finding) -> bool:
     """Su Bluesky va solo ciò che riguarda davvero Half-Life: HLX, HL3, nomi dell'universo, possibili annunci.
     Un file o una traduzione nuovi prendono 100 punti anche quando sono di Dota (Dark Carnival, librerie Intel)."""
+    if set(f.keywords or []) & PRIVATE_KEYWORDS:
+        return False
     return why(f) != GENERIC
 
 

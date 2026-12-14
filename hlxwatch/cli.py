@@ -157,6 +157,19 @@ def cmd_bluesky_test(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_livelli(args: argparse.Namespace) -> int:
+    """Prova dei tre livelli sull'archivio: dove finirebbero oggi gli avvisi già mandati. Non manda e non scrive niente."""
+    cfg, db = _open(args)
+    from hlxwatch import livelli
+    data = livelli.replay(cfg, db, args.dal)
+    for level in (livelli.RINGS, livelli.DIGEST, livelli.ARCHIVE):
+        print(f"\n=== {level}: {len(data[level])}")
+        for x in data[level]:
+            print(f"  {x['giorno']} {x['gioco']:<11} {x['tipo']:<13} {x['testo']}" + (f"   [{x['perche']}]" if x["perche"] else ""))
+    print("\n=== riassunto che partirebbe adesso\n" + livelli.digest(cfg, db)[0])
+    return 0
+
+
 def cmd_cron(args: argparse.Namespace) -> int:
     """Un giro del daemon senza restare in esecuzione: scansione + eventuale report giornaliero.
     Pensato per GitHub Actions o per l'Utilità di pianificazione di Windows."""
@@ -229,6 +242,12 @@ def cmd_cron(args: argparse.Namespace) -> int:
                       fast if fast and not fast.get("irraggiungibile") else None)
     except Exception:
         log.exception("Silenzio: controllo non riuscito")
+    # nomi HLX spariti da tutti i giochi (hlxwatch/sostituzioni.py): il primo giro impara senza avvisare
+    try:
+        from hlxwatch.sostituzioni import watch_gone
+        watch_gone(cfg, db, pipeline.notifiers if not args.no_notify else [])
+    except Exception:
+        log.exception("Nomi HLX spariti: controllo non riuscito")
     # revisione settimanale: dopo il riepilogo, l'AI propone correzioni agli errori della settimana
     try:
         from hlxwatch.revisione import run_review
@@ -694,6 +713,10 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--prova", action="append", help="limita a una prova (frame_2022, deadlock_2022...); ripetibile")
     p.add_argument("--workdir", help="cartella di lavoro (default: data/backtest, cancellata alla fine)")
     p.set_defaults(func=cmd_prova_passato)
+
+    p = sub.add_parser("livelli", help="prova dei tre livelli degli avvisi sull'archivio (non manda niente)")
+    p.add_argument("--dal", default="2026-11-01", help="dal giorno (AAAA-MM-GG)")
+    p.set_defaults(func=cmd_livelli)
 
     p = sub.add_parser("weekly", help="riepilogo della settimana precedente (anteprima; --send per Telegram)")
     p.add_argument("--send", action="store_true", help="invia il riepilogo su Telegram")

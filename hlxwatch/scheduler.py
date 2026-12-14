@@ -27,7 +27,15 @@ def maybe_daily_report(cfg: Config, db: Database, pipeline: Pipeline, report_tim
     paths, data = generate_report(db, cfg, hours=24, fmt="both")
     log.info("Report giornaliero generato: %s", ", ".join(str(p) for p in paths))
     if pipeline.notifiers:
-        notify_text(pipeline.notifiers, f"HLX Watch: report del {today} (ultime 24 ore)", summary_text(data))
+        from hlxwatch import livelli
+        if livelli.enabled(cfg):                   # i tre livelli: su HLX, da leggere con calma, in archivio
+            text, top = livelli.digest(cfg, db)
+            t = data["totals"]
+            text += f"\n\nIn tutto, nelle ultime 24 ore: {t['findings']} voci, {t['builds']} build o commit."
+            if notify_text(pipeline.notifiers, f"HLX Watch: report del {today}", text):
+                livelli.done(db, top)              # non partito: le stesse voci tornano nel report di domani
+        else:
+            notify_text(pipeline.notifiers, f"HLX Watch: report del {today} (ultime 24 ore)", summary_text(data))
     db.set_state("daemon:last_report_day", today)
     return True
 

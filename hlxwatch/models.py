@@ -7,13 +7,13 @@ from datetime import datetime
 # Ogni nuovo tipo di voce senza parole chiave va aggiunto qui, non nelle query.
 NON_KEYWORD_TYPES = ("build", "new_app", "new_repo", "codename", "structure", "localization", "orphan", "renamed", "summary", "pulse", "news", "commit", "domain", "appid",
                      "hardware_id", "achievement", "class_family", "steamos_package", "steamos_repo", "fcc_id",
-                     "steamworks_page", "steamworks_text")
+                     "steamworks_page", "steamworks_text", "sostituita", "funzione")
 NON_KEYWORD_KEYWORDS = ("watched_file", "codename_new", "steam_build", "new_repo", "private_app",
                         "structure_new", "structure_removed", "loc_prefix_new", "loc_file_new",
                         "orphan_entity", "hammer_helper_new", "hlx_renamed", "steamtracking_summary", "pulse_node", "steam_news",
                         "valve_github", "cert_domain", "hardware_id", "achievement_new", "class_family",
                         "steamos_package", "steamos_repo", "fcc_id", "steamworks_page", "steamworks_text",
-                        "rete_ai")
+                        "rete_ai", "hlx_replaced", "funzione_nuova", "funzione_senza_gioco")
 
 
 @dataclass

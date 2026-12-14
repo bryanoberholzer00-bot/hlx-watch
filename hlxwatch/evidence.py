@@ -48,7 +48,7 @@ _TYPE_AREAS = {"build": "build", "new_app": "build", "new_repo": "build", "struc
                "domain": "web", "hardware_id": "code", "achievement": "data",
                "steamos_package": "code", "steamos_repo": "code", "fcc_id": "docs",
                "steamworks_page": "docs", "steamworks_text": "docs",
-               "class_family": "schema"}
+               "class_family": "schema", "funzione": "schema"}
 
 
 def area_of(path: str, change_type: str = "") -> str:

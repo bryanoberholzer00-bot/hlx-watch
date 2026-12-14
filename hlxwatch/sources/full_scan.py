@@ -108,6 +108,11 @@ class FullScanSource:
                 findings += self.orphans.finish()
                 findings += self.pulse.finish()
                 findings += self.families.finish()       # famiglie di classi mai viste, in tutti i giochi insieme
+                try:                                     # funzioni che nessun gioco uscito dichiara
+                    from hlxwatch.funzioni import finish as finish_features
+                    findings += finish_features(self.cfg, self.db)
+                except Exception:
+                    log.exception("Funzioni del motore: confronto tra i giochi non riuscito")
         return findings
 
     # ------------------------------------------------------------------ git
@@ -179,6 +184,12 @@ class FullScanSource:
             collect_options(self.db, name, lambda args: self._git(args, cwd=path, check=False))
         except Exception:
             log.exception("[%s] opzioni riservate a HLX non lette", name)
+        # le funzioni del motore che il gioco cita e quelle che dichiara in gameinfo.gi (hlxwatch/funzioni.py)
+        try:
+            from hlxwatch.funzioni import collect as collect_features
+            collect_features(self.db, name, str(repo_cfg.get("gamedir") or ""), lambda args: self._git(args, cwd=path, check=False))
+        except Exception:
+            log.exception("[%s] funzioni del motore non lette", name)
         loc_findings = self.localization.learn(name, self.token_counts(path),
                                                score_override=repo_cfg.get("loc_prefix_score"))
         for f in loc_findings:

@@ -76,9 +76,11 @@ class Pipeline:
         active = noise.rules(self.db)                  # tipi di voce silenziati con il pulsante 👎 su Telegram
         from hlxwatch.revisione import corrections
         active = {**active, **corrections(self.db)["silenzi"]}   # e quelli approvati nella revisione settimanale
+        from hlxwatch.livelli import half_life_post
         out: list[Finding] = []
         for f in findings:
-            if not (f.is_new and f.score >= min_score and f.change_type not in SILENT_CHANGE_TYPES):
+            # un post ufficiale su un Half-Life passa anche con pochi punti (hlxwatch/livelli.py)
+            if not (f.is_new and (f.score >= min_score or half_life_post(f)) and f.change_type not in SILENT_CHANGE_TYPES):
                 continue
             if noise.muted(f, active):
                 log.info("Avviso non mandato (tipo silenziato con 👎): %s %s", f.game, (f.token or f.text)[:80])
@@ -165,6 +167,10 @@ class Pipeline:
                 result.findings += self.github.run(since=github_since, repos=repos, max_commits=max_commits)
                 try:
                     self.github.backfill_renames()      # una volta sola; le voci sono retrodatate, niente notifiche
+                    from hlxwatch import sostituzioni
+                    from hlxwatch.repos import tracked_repos
+                    sostituzioni.backfill(self.db, self.github.client,
+                                          {r["name"]: r["repo"] for r in tracked_repos(self.cfg, self.db)}, self.github.rename_score)
                 except Exception:
                     log.exception("Recupero delle rinomine passate fallito, si riprova al prossimo run")
                 errs = getattr(self.github, "errors", [])
@@ -240,7 +246,12 @@ class Pipeline:
                 result.errors.append(f"first_seen: {exc}")
                 status["first_seen"] = str(exc)
 
-        result.alerts = self.select_alerts(result.findings)
+        # tre livelli (hlxwatch/livelli.py): subito solo ciò che riguarda HLX o è una cosa nuova di Valve; il resto va nel
+        # report del mattino (da leggere con calma, o solo contato se si sa già di chi è)
+        from hlxwatch import livelli
+        result.alerts, later = livelli.split(self.cfg, self.select_alerts(result.findings))
+        if later:
+            log.info("%d voci nel riassunto del giorno invece che in un avviso", len(later))
         if notify and self.notifiers:
             # build: una riga "cosa cambia" dal commit di SteamTracking (o un messaggio dopo, se il commit è in ritardo)
             try:
