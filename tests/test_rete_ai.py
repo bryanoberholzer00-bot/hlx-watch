@@ -283,3 +283,18 @@ def test_stopped_time_is_seen_without_ai():
         assert m.analyze_line(line, file_path=FGD).score >= 50
     for line in ("@PointClass = faceless_void_time_lock", 'output OnStopped(void) : "Fired when func_mover comes to a complete stop."'):
         assert m.analyze_line(line, file_path=FGD) is None
+
+
+def test_messages_show_the_line_and_the_reason_not_the_inner_key(tmp_path):
+    from hlxwatch import livelli
+    from hlxwatch.notifiers.base import finding_line
+    cfg, db = make(tmp_path)
+    bid = build(db, "dota2", "q", 1)
+    answer = {"voci": [{"riga": "gravity_flip(boolean)", "file": FGD, "sistema": "Gravità", "perche": "si cammina sui muri", "fiducia": "alta"}]}
+    f = rete_ai.to_findings({"game": "dota2"}, answer)[0]
+    line = finding_line(f, "html")
+    assert "gravity_flip(boolean)" in line and "si cammina sui muri" in line and "rete_ai:" not in line
+    db.add_finding(f, bid)
+    text = livelli.digest(cfg, db)[0]
+    assert "«Gravità» (base.fgd), dalla riga «gravity_flip(boolean)»" in text and "rete_ai:" not in text
+    db.close()

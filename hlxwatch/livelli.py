@@ -141,6 +141,10 @@ def _line(items: list[Finding], cfg: Any) -> str:
     name = (f.file_path or "").rsplit("/", 1)[-1]
     if f.change_type == "sostituita":
         return f"• {title}: un nome HLX sostituito — {f.context}"
+    if "rete_ai" in (f.keywords or []):                # trovata dall'AI: conta il sistema, la riga è la prova
+        what = f.context.split(": ", 1)[-1].split(" — ")[0]
+        more = f" e altre {len(items) - 1}" if len(items) > 1 else ""
+        return f"• {title}: «{what}» ({name}), dalla riga «{' '.join(f.text.split())[:110]}»{more}"
     label = " ".join((f.text if f.change_type in ("localization", "structure", "class_family", "build", "news", "funzione")
                       else (f.token if (f.token or "").lower() not in ("", "hlx") else f.text) or "").split())[:90]
     verb = {"removed": "tolta", "file_removed": "file tolto"}.get(f.change_type, "")

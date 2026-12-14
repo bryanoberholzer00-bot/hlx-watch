@@ -62,7 +62,8 @@ def group_findings(findings: list[Finding], cfg: Config) -> list[AlertGroup]:
 
 def finding_line(finding: Finding, style: str) -> str:
     """Una riga per notifica: markdown (Discord) oppure HTML (Telegram)."""
-    label = (finding.token or finding.text)[:100].replace("`", "'")
+    token = finding.token if not (finding.token or "").startswith("rete_ai:") else ""     # chiave interna: si mostra la riga
+    label = (token or finding.text)[:100].replace("`", "'")
     if finding.change_type in ("renamed", "sostituita") and finding.old_text:
         label = f"{finding.old_text.strip()[:60]} → {finding.text.strip()[:60]}".replace("`", "'")
     where = finding.file_path

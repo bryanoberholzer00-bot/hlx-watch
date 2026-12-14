@@ -312,10 +312,12 @@ def review(cfg: Any, db: Database, build: Any, client: Any, items: list[dict[str
 def to_findings(build: Any, answer: dict[str, Any]) -> list[Finding]:
     out = []
     for v in answer.get("voci") or []:
+        why = f"{v.get('sistema')}: {v.get('perche')}"
         score = SCORES.get(v.get("fiducia"), 30)
         out.append(Finding(game=build["game"], source="rete_ai", file_path=v["file"], change_type="added",
                            text=v["riga"][:500], score=score, keywords=["rete_ai"], token=f"rete_ai:{_norm(v['riga'])[:150]}",
-                           context=f"seconda rete (AI), fiducia {v.get('fiducia')}: {v.get('sistema')} — {v.get('perche')}"))
+                           context=f"seconda rete (AI), fiducia {v.get('fiducia')}: {v.get('sistema')} — {v.get('perche')}",
+                           note=why))
     return out
 
 
