@@ -33,7 +33,7 @@ jobs:
         run: |
           set +e +o pipefail
           S=./sfd-bin/SteamFileDownloader
-          prova() { echo; echo "=================== $*"; timeout 300 $S "$@" --anonymous 2>&1 | head -60; echo "--- uscita: ${PIPESTATUS[0]}"; }
+          prova() { echo; echo "=================== $*"; c=$1; shift; timeout 300 $S $c --anonymous "$@" 2>&1 | head -60; echo "--- uscita: ${PIPESTATUS[0]}"; }
           prova depots 730          # Counter-Strike 2
           prova depots 570          # Dota 2
           prova depots 1422450      # Deadlock
@@ -43,5 +43,4 @@ jobs:
           prova ls 570 373301 -- "game/dota/pak01_dir.vpk"
           prova ls 730 2347770 -- "game/csgo/pak01_dir.vpk:regex:^soundevents/"
           prova ls 570 373301 -- "game/dota/pak01_dir.vpk:regex:^soundevents/"
-          prova depots 1422456      # deposito dei contenuti di Deadlock
           prova ls 1422450 1422456 -- "game/citadel/pak01_dir.vpk"
