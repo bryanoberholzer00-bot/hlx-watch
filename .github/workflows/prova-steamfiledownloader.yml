@@ -31,14 +31,17 @@ jobs:
       - name: Che cosa si legge senza account
         shell: bash
         run: |
+          set +e +o pipefail
           S=./sfd-bin/SteamFileDownloader
           prova() { echo; echo "=================== $*"; timeout 300 $S "$@" --anonymous 2>&1 | head -60; echo "--- uscita: ${PIPESTATUS[0]}"; }
           prova depots 730          # Counter-Strike 2
           prova depots 570          # Dota 2
           prova depots 1422450      # Deadlock
           prova depots 546560       # Half-Life: Alyx
-          prova depots 730 --branch public
           # dentro gli archivi VPK: solo l'elenco, niente download
-          prova ls 730 -- "game/core/pak01_dir.vpk:regex:\.vsndevts_c$"
-          prova ls 570 -- "game/core/pak01_dir.vpk:regex:\.vsndevts_c$"
-          prova ls 1422450 -- "game/core/pak01_dir.vpk:regex:\.vsndevts_c$"
+          prova ls 730 2347770 -- "game/csgo/pak01_dir.vpk"
+          prova ls 570 373301 -- "game/dota/pak01_dir.vpk"
+          prova ls 730 2347770 -- "game/csgo/pak01_dir.vpk:regex:^soundevents/"
+          prova ls 570 373301 -- "game/dota/pak01_dir.vpk:regex:^soundevents/"
+          prova depots 1422456      # deposito dei contenuti di Deadlock
+          prova ls 1422450 1422456 -- "game/citadel/pak01_dir.vpk"
