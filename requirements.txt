@@ -11,3 +11,5 @@ anthropic>=2.3
 # Steam PICS (login anonimo). Gira in un sottoprocesso isolato: se l'installazione fallisse,
 # il resto dello strumento funziona comunque.
 steam[client]>=1.4.4
+# Dal 16/12/2026 Steam accetta il login solo sui server WebSocket: la libreria steam parla solo TCP
+websocket-client>=1.8
